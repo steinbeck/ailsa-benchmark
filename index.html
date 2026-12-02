@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Ailsa Benchmark Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Spectral:wght@500;600&display=swap">
+<style>
+/* Layout: a research-data notebook. Summary and the two paper figures on top, the dataset grid below;
+   a dataset opens in place as a detail sheet. Outcome colours are the paper's figure palette. */
+:root {
+  --bg: #f4f6f9; --surface: #ffffff; --ink: #17212d; --muted: #586474; --line: #d8dde4; --soft: #eaeef3;
+  --accent: #1c5cab;
+  --o1: #1c5cab; --o2: #6da7ec; --o3: #eb6834; --o4: #c3c2b7; --f3: #3f9c8f;
+  --e1: rgba(242, 177, 52, .55); --e2: rgba(235, 104, 52, .62); --e3: rgba(204, 41, 41, .62);
+  --diff: rgba(124, 77, 220, .30); --c-ok: #1c5cab; --c-long: #d0362c; --c-cosy: #14866d;
+  --display: "Spectral", Georgia, "Times New Roman", serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e141b; --surface: #151d27; --ink: #e5eaf0; --muted: #9ba8b6; --line: #2a3542; --soft: #1c2632;
+  --accent: #79aef0; --o1: #4d8ee0; --o2: #9cc4f3; --o3: #f08a5d; --o4: #6f6e66; --f3: #5cc0b1;
+  --e1: rgba(242, 177, 52, .45); --e2: rgba(240, 130, 80, .55); --e3: rgba(240, 80, 70, .6);
+  --diff: rgba(160, 120, 255, .38); --c-ok: #79aef0; --c-long: #ff6b5e; --c-cosy: #46c39f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e141b; --surface: #151d27; --ink: #e5eaf0; --muted: #9ba8b6; --line: #2a3542; --soft: #1c2632;
+  --accent: #79aef0; --o1: #4d8ee0; --o2: #9cc4f3; --o3: #f08a5d; --o4: #6f6e66; --f3: #5cc0b1;
+  --e1: rgba(242, 177, 52, .45); --e2: rgba(240, 130, 80, .55); --e3: rgba(240, 80, 70, .6);
+  --diff: rgba(160, 120, 255, .38); --c-ok: #79aef0; --c-long: #ff6b5e; --c-cosy: #46c39f; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--body); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; line-height: 1.2 }
+h1 { font-size: clamp(1.8rem, 3.6vw, 2.5rem); letter-spacing: -.01em }
+h2 { font-size: 1.35rem }
+h3 { font-size: 1.05rem; font-family: var(--body); font-weight: 600 }
+a { color: var(--accent) }
+p { margin: 0; max-width: 72ch }
+.mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.muted { color: var(--muted) }
+.label { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600 }
+button, select, input { font: inherit; color: inherit }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+header.top { display: grid; gap: 10px; padding-bottom: 22px; border-bottom: 1px solid var(--line) }
+.kicker { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center }
+.proto { font-size: .78rem; border: 1px solid var(--o3); color: var(--o3); border-radius: 3px; padding: 1px 7px; font-weight: 600 }
+.lede { color: var(--muted); font-size: 1.02rem }
+
+.summary { display: flex; flex-wrap: wrap; gap: 12px 36px; padding-block: 18px 6px }
+.stat { display: grid; gap: 0 }
+.stat b { font: 600 1.7rem/1.1 var(--mono); font-variant-numeric: tabular-nums }
+.stat span { color: var(--muted); font-size: .86rem }
+
+.figs { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; padding-block: 18px }
+@media (max-width: 860px) { .figs { grid-template-columns: 1fr } }
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: grid; gap: 12px; min-width: 0 }
+.fig .cap { font-size: .86rem; color: var(--muted) }
+.bar { display: flex; height: 34px; border-radius: 3px; overflow: hidden; background: var(--soft) }
+.seg { border: 0; padding: 0; cursor: pointer; min-width: 3px; position: relative; transition: filter .15s }
+.seg:hover, .seg.on { filter: brightness(1.12) saturate(1.1) }
+.seg.on { outline: 2px solid var(--ink); outline-offset: -2px; z-index: 1 }
+.f1, .o1 { background: var(--o1) } .f2, .o2 { background: var(--o2) } .f3 { background: var(--f3) }
+.f4 { background: repeating-linear-gradient(45deg, var(--o3) 0 5px, color-mix(in srgb, var(--o3) 55%, var(--surface)) 5px 9px) }
+.f5, .o3 { background: var(--o3) } .f6, .o4 { background: var(--o4) }
+.legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; font-size: .84rem }
+.legend button { display: flex; gap: 8px; align-items: baseline; background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left }
+.legend button:hover span:last-child { text-decoration: underline }
+.sw { width: 11px; height: 11px; border-radius: 2px; flex: none; transform: translateY(1px) }
+.legend .n { font-family: var(--mono); margin-left: auto; padding-left: 8px; color: var(--muted) }
+.bands { display: grid; gap: 7px }
+.band { display: grid; grid-template-columns: 110px 1fr 54px; gap: 10px; align-items: center; font-size: .86rem }
+.band .bar { height: 24px }
+.band .pct { font-family: var(--mono); text-align: right; color: var(--muted) }
+
+.filters { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 12px;
+  display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; border-bottom: 1px solid var(--line) }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg) }
+.filters input[type=search] { flex: 1 1 200px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface) }
+.filters select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); max-width: 100% }
+.chk { display: flex; gap: 6px; align-items: center; font-size: .88rem }
+.count { font-size: .86rem; color: var(--muted); margin-left: auto }
+.reset { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; cursor: pointer }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; padding-top: 16px }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px 12px; display: grid; gap: 6px;
+  color: inherit; text-decoration: none; position: relative; min-width: 0 }
+a.card:hover { border-color: var(--accent); box-shadow: 0 2px 10px rgba(20, 40, 70, .08) }
+.card .mol { aspect-ratio: 220 / 160; display: grid; place-items: center }
+.card .mol svg { width: 100%; height: auto }
+.card .row { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; flex-wrap: wrap; font-size: .84rem }
+.card .id { font-family: var(--mono); font-weight: 500 }
+.pill { font-size: .74rem; font-weight: 600; border-radius: 99px; padding: 1px 8px; color: #fff; white-space: nowrap }
+.pill.o2, .pill.o4 { color: #10202f }
+.empty { padding: 40px 0; color: var(--muted) }
+
+/* detail sheet */
+.sheet { display: grid; gap: 26px; padding-top: 18px }
+.nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-size: .9rem }
+.nav span { display: flex; gap: 16px }
+.head { display: grid; gap: 10px }
+.title { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline }
+.title .mono { font-size: 1.05rem; color: var(--muted) }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { font-size: .78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 9px; background: var(--surface) }
+.chip.warn { border-color: var(--o3); color: var(--o3) }
+.fate { border-left: 4px solid var(--o1); background: var(--surface); padding: 12px 16px; border-radius: 0 6px 6px 0; display: grid; gap: 6px }
+.fate.o2 { border-color: var(--o2) } .fate.o3 { border-color: var(--o3) } .fate.o4 { border-color: var(--o4) }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: .9rem }
+.facts div { display: grid }
+.facts b { font-family: var(--mono); font-weight: 500; font-variant-numeric: tabular-nums }
+section.part { display: grid; gap: 12px }
+section.part > p { color: var(--muted) }
+.cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px }
+.cand { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px 12px; display: grid; gap: 6px; align-content: start; min-width: 0 }
+.cand.truth { border: 2px solid var(--ink) }
+.cand.correct { border-color: var(--o1); box-shadow: inset 0 0 0 1px var(--o1) }
+.cand .mol svg { width: 100%; height: auto }
+.cand .hd { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; align-items: baseline }
+.cand dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 1px 10px; margin: 0; font-size: .82rem }
+.cand dt { color: var(--muted) } .cand dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.tag { font-size: .72rem; font-weight: 600; padding: 0 6px; border-radius: 3px; background: var(--o1); color: #fff }
+.tag.skel { background: var(--diff); color: var(--ink) }
+.flag { font-size: .7rem; font-weight: 600; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; color: var(--muted) }
+.flag.near { border-color: var(--f3); color: var(--f3) }
+.flag.note { border-color: var(--o3); color: var(--o3) }
+.editor { border: 1px solid var(--o3); border-left-width: 4px; background: var(--surface); border-radius: 0 6px 6px 0; padding: 10px 14px; display: grid; gap: 4px; font-size: .92rem }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .82rem; color: var(--muted); align-items: center }
+.keys i { display: inline-block; width: 13px; height: 13px; border-radius: 50%; vertical-align: -2px; margin-right: 5px }
+.more { justify-self: start; background: none; border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; cursor: pointer }
+
+svg .e1 { fill: var(--e1) } svg .e2 { fill: var(--e2) } svg .e3 { fill: var(--e3) } svg .diff { fill: var(--diff) }
+.mol svg text[style*='#0000FF'] { fill: var(--accent) !important }
+.mol svg path[stroke='#0000FF'] { stroke: var(--accent) }
+
+.mapwrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start }
+@media (max-width: 900px) { .mapwrap { grid-template-columns: 1fr } }
+.map { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px }
+.map svg { width: 100%; height: auto; display: block }
+.map path.hmbc, .map path.cosy { stroke-width: 1.4; opacity: .55; transition: opacity .12s }
+.map path.hmbc.ok { stroke: var(--c-ok) } .map path.hmbc.long { stroke: var(--c-long); stroke-dasharray: 5 3; opacity: .9; stroke-width: 1.8 }
+.map path.cosy { stroke: var(--c-cosy); stroke-width: 6; opacity: .28; stroke-linecap: round }
+.map path.cosy.long { stroke: var(--c-long) }
+.map .ahead.ok { fill: var(--c-ok) } .map .ahead.long { fill: var(--c-long) }
+.map.focus path.hmbc, .map.focus path.cosy { opacity: .08 }
+.map.focus path.hl { opacity: 1 !important; stroke-width: 2.6 }
+.map.focus path.cosy.hl { stroke-width: 8; opacity: .6 !important }
+.map.f-hmbc path.cosy, .map.f-cosy path.hmbc, .map.f-long path.ok { display: none }
+.seg-btns { display: flex; flex-wrap: wrap; gap: 6px }
+.seg-btns button { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 3px 11px; cursor: pointer; font-size: .84rem }
+.seg-btns button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.tbl { overflow: auto; max-height: 470px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface) }
+table { border-collapse: collapse; width: 100%; font-size: .82rem }
+th, td { padding: 5px 9px; text-align: left; border-bottom: 1px solid var(--soft); white-space: nowrap }
+th { position: sticky; top: 0; background: var(--surface); font-weight: 600; color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; z-index: 1 }
+td.num, th.num { text-align: right }
+tr.long td { color: var(--c-long) }
+tbody tr:hover, tbody tr.hl { background: var(--soft) }
+.corr-tbl tr[hidden] { display: none }
+
+.tl { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow-x: auto }
+.tl svg { width: 100%; min-width: 620px; height: auto; display: block }
+.tl text { fill: var(--muted); font: 11px var(--body) }
+.tl .grid line { stroke: var(--soft) }
+.tl .lane rect { rx: 2 }
+.tl .pt { stroke-width: 2 }
+.tl .pt.yes { fill: var(--o1); stroke: var(--o1) } .tl .pt.no { fill: var(--surface); stroke: var(--muted) }
+.tl .pt.unk { fill: var(--surface); stroke: var(--muted); stroke-dasharray: 2 2 }
+.tl .pt.cut { stroke: var(--o3); stroke-width: 3 }
+.tl .link { stroke: var(--muted); fill: none; stroke-width: 1; opacity: .5 }
+.ag-nmr-chemist { fill: #6da7ec } .ag-lsd-engineer { fill: #1c5cab } .ag-solution-analyst { fill: #3f9c8f }
+.ag-devils-advocate { fill: #c3c2b7 } .ag-diagnostic { fill: #eb6834 } .ag-other { fill: #9b8bd0 }
+pre.lsd { margin: 0; padding: 10px 12px; font: 12px/1.45 var(--mono); background: var(--soft); border-radius: 4px; max-height: 360px; overflow: auto; white-space: pre }
+details.doc { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 16px }
+details.doc summary { cursor: pointer; font-weight: 600 }
+.md { max-width: 100%; overflow-x: auto; font-size: .92rem }
+.md table { width: auto; margin: 10px 0 } .md td, .md th { white-space: normal; border: 1px solid var(--soft); position: static }
+.md code { font-family: var(--mono); font-size: .86em; background: var(--soft); padding: 0 3px; border-radius: 3px; overflow-wrap: anywhere }
+.md pre code { display: block; padding: 8px; overflow-x: auto }
+.md h1 { font-size: 1.3rem; margin: 14px 0 8px } .md h2 { font-size: 1.15rem; margin: 18px 0 6px } .md h3 { margin: 14px 0 4px }
+.md p { margin: 8px 0 }
+.note { font-size: .86rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 6px }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="kicker"><span class="label">Ailsa · Claude Opus 5 · LSD</span></div>
+    <h1>Ailsa Benchmark Explorer</h1>
+    <p class="lede">Every structure elucidation in the Ailsa benchmark: 256 experimental NMR datasets of organic compounds from nmrXiv, solved blind by language-model agents that set the constraints for the structure generator LSD. Click any dataset to see the correct structure beside Ailsa's candidates, how each candidate fits the 13C spectrum atom by atom, which correlation supports which bond, and how the run went.</p>
+  </header>
+  <main id="app"><p class="empty">Loading the datasets …</p></main>
+  <footer class="note">
+    <p>Data: run reports, solver inputs and outputs of the Opus 5 benchmark (main campaign and re-run). Ranks are those of the external grading used in the paper. Predicted 13C shifts come from Ailsa's HOSE-code statistics, the same source the runs used for ranking.</p>
+    <p>Spectra: each dataset links to its nmrXiv record, where the raw data can be viewed in NMRium and downloaded.</p>
+    <p>About Ailsa: <a href="https://steinbeck.github.io/ailsa/">project page</a> · source code on <a href="https://github.com/steinbeck/ailsa">GitHub</a>. The structures are generated by LSD (J.-M. Nuzillard).</p>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>
+(() => {
+'use strict';
+const OUTCOMES = [
+  ['rank 1', 'Rank 1', 'o1'], ['rank 2 to 10', 'Rank 2 to 10', 'o2'],
+  ['not in the top ten', 'Not in the top ten', 'o3'], ['no report', 'No report', 'o4']];
+const OUT = Object.fromEntries(OUTCOMES.map(([k, l, c]) => [k, { label: l, cls: c }]));
+const FATES = [
+  { key: 'first', label: 'Ranked first', cls: 'f1', fates: ['rank 1'] },
+  { key: 'lower', label: 'In the report at a lower rank', cls: 'f2', fates: ['rank 2 to 10', 'rank 11 to 25'] },
+  { key: 'gen', label: 'Generated by LSD, not reported', cls: 'f3', fates: ['in the final candidate set', 'generated, excluded later', 'only in a diagnostic variant'] },
+  { key: 'cut', label: 'Never generated, a candidate set cut off', cls: 'f4', fates: ['never generated, a set incomplete'] },
+  { key: 'excl', label: 'Never generated, excluded by the constraints', cls: 'f5', fates: ['never generated, no incomplete set'] },
+  { key: 'unread', label: 'Solver files unreadable', cls: 'f6', fates: ['files unreadable'] }];
+const FATE_OF = {}; FATES.forEach(g => g.fates.forEach(f => FATE_OF[f] = g));
+const BANDS = [[0, 15, '15 or fewer'], [16, 20, '16 to 20'], [21, 25, '21 to 25'], [26, 999, '26 or more']];
+const bandOf = h => BANDS.find(([lo, hi]) => h >= lo && h <= hi)[2];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmla = f => esc(f).replace(/(\d+)/g, '<sub>$1</sub>');
+const SUP = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+const jtxt = j => j == null ? '–' : String(j).split('').map(c => SUP[+c]).join('') + 'J';
+const fix = (x, d = 1) => x == null ? '–' : Number(x).toFixed(d);
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
+
+const app = document.getElementById('app');
+let CASES = [], BYID = {}, LIST = [], scrollY0 = 0;
+const F = Object.assign({ q: '', outcome: '', fate: '', band: '', np: '', coconut: '', blind: '', near: '', sort: 'id' }, store.get('ailsa-filters') || {});
+delete F.detail;
+
+fetch('data/cases.json').then(r => r.json()).then(rows => {
+  CASES = rows; rows.forEach(r => BYID[r.id] = r);
+  window.addEventListener('hashchange', route); route();
+}).catch(() => { app.innerHTML = '<p class="empty">The dataset table could not be loaded. Reload the page to try again.</p>' });
+
+function route() {
+  const id = location.hash.slice(1);
+  if (id && BYID[id]) { scrollY0 = scrollY0 || window.scrollY; showCase(BYID[id]); }
+  else { showList(); if (scrollY0) { window.scrollTo(0, scrollY0); scrollY0 = 0 } }
+}
+
+/* ------------------------------------------------------------------ overview */
+function showList() {
+  const n = CASES.length, c = k => CASES.filter(r => r.outcome === k).length;
+  const r1 = c('rank 1'), t10 = r1 + c('rank 2 to 10');
+  app.innerHTML = `
+  <div class="summary">
+    <div class="stat"><b>${n}</b><span>datasets run blind</span></div>
+    <div class="stat"><b>${r1}</b><span>correct structure ranked first (${(100 * r1 / n).toFixed(1)}%)</span></div>
+    <div class="stat"><b>${t10}</b><span>in the top ten (${(100 * t10 / n).toFixed(1)}%)</span></div>
+    <div class="stat"><b>${c('no report')}</b><span>runs without a final report</span></div>
+  </div>
+  <div class="figs">
+    <div class="fig"><h3>Where the correct structure ended up</h3>
+      <div class="bar" role="group" aria-label="Fate of the correct structure">${FATES.map(g => { const k = CASES.filter(r => g.fates.includes(r.fate)).length;
+        return k ? `<button class="seg ${g.cls}${F.fate === g.key ? ' on' : ''}" style="flex:${k}" data-fate="${g.key}" title="${esc(g.label)}: ${k}" aria-label="${esc(g.label)}: ${k}"></button>` : '' }).join('')}</div>
+      <div class="legend">${FATES.map(g => { const k = CASES.filter(r => g.fates.includes(r.fate)).length;
+        return k ? `<button data-fate="${g.key}"><span class="sw ${g.cls}"></span><span>${esc(g.label)}</span><span class="n">${k}</span></button>` : '' }).join('')}</div>
+      <p class="cap">Paper, Figure 2. A candidate set is cut off when LSD stopped at a solution limit or was stopped from outside; the correct structure may then have been among the solutions not written. Click a segment to list its datasets.</p>
+    </div>
+    <div class="fig"><h3>Outcome by size</h3>
+      <div class="bands">${BANDS.map(([, , b]) => { const rows = CASES.filter(r => bandOf(r.heavy) === b);
+        return `<div class="band"><span>${b} <span class="muted">heavy atoms</span></span><div class="bar">${OUTCOMES.map(([k, l, cls]) => { const m = rows.filter(r => r.outcome === k).length;
+          return m ? `<button class="seg ${cls}${F.band === b && F.outcome === k ? ' on' : ''}" style="flex:${m}" data-band="${b}" data-outcome="${k}" title="${l}: ${m} of ${rows.length}" aria-label="${b} heavy atoms, ${l}: ${m}"></button>` : '' }).join('')}</div>
+          <span class="pct">${Math.round(100 * rows.filter(r => r.outcome === 'rank 1').length / rows.length)}%</span></div>` }).join('')}</div>
+      <div class="legend">${OUTCOMES.map(([k, l, cls]) => `<button data-outcome="${k}"><span class="sw ${cls}"></span><span>${l}</span><span class="n">${c(k)}</span></button>`).join('')}</div>
+      <p class="cap">Paper, Figure 3. The percentage is the share ranked first in each size band.</p>
+    </div>
+  </div>
+  <div class="filters" id="filters">
+    <input type="search" id="q" placeholder="Search dataset, formula or name" value="${esc(F.q)}" aria-label="Search">
+    ${sel('outcome', 'Any outcome', OUTCOMES.map(([k, l]) => [k, l]))}
+    ${sel('fate', 'Any fate', FATES.map(g => [g.key, g.label]))}
+    ${sel('band', 'Any size', BANDS.map(([, , b]) => [b, b + ' heavy atoms']))}
+    ${sel('np', 'NP-likeness', [['1', 'Natural-product-like'], ['0', 'Not natural-product-like']])}
+    ${sel('coconut', 'COCONUT', [['1', 'In COCONUT'], ['0', 'Not in COCONUT']])}
+    ${sel('blind', 'Blindness', [['blind', 'Blind'], ['weak hint', 'Weak hint'], ['not blind', 'Not blind']])}
+    ${sel('near', 'Near misses', [['1', 'Near misses only'], ['note', 'With an editorial note']])}
+    ${sel('sort', null, [['id', 'Sort by dataset'], ['size', 'Sort by size'], ['runtime', 'Sort by runtime']])}
+    <button class="reset" id="reset">Reset</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="grid" id="grid"></div>`;
+  app.querySelectorAll('[data-fate]').forEach(b => b.onclick = () => { F.fate = F.fate === b.dataset.fate ? '' : b.dataset.fate; F.band = ''; F.outcome = ''; apply(true) });
+  app.querySelectorAll('.band [data-outcome]').forEach(b => b.onclick = () => {
+    const same = F.band === b.dataset.band && F.outcome === b.dataset.outcome;
+    F.band = same ? '' : b.dataset.band; F.outcome = same ? '' : b.dataset.outcome; F.fate = ''; apply(true) });
+  app.querySelectorAll('.legend [data-outcome]').forEach(b => b.onclick = () => { F.outcome = F.outcome === b.dataset.outcome ? '' : b.dataset.outcome; F.band = ''; F.fate = ''; apply(true) });
+  document.getElementById('q').oninput = e => { F.q = e.target.value; apply() };
+  ['outcome', 'fate', 'band', 'np', 'coconut', 'blind', 'near', 'sort'].forEach(k => document.getElementById('f-' + k).onchange = e => { F[k] = e.target.value; apply() });
+  document.getElementById('reset').onclick = () => { Object.assign(F, { q: '', outcome: '', fate: '', band: '', np: '', coconut: '', blind: '', near: '', sort: 'id' }); showList() };
+  apply();
+}
+function sel(k, any, opts) {
+  return `<select id="f-${k}" aria-label="${esc(any || 'Sort')}">${any ? `<option value="">${esc(any)}</option>` : ''}${opts.map(([v, l]) => `<option value="${esc(v)}"${F[k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+}
+function apply(scroll) {
+  store.set('ailsa-filters', F);
+  ['outcome', 'fate', 'band', 'np', 'coconut', 'blind', 'near', 'sort'].forEach(k => { const e = document.getElementById('f-' + k); if (e) e.value = F[k] });
+  app.querySelectorAll('.seg').forEach(s => s.classList.toggle('on', (s.dataset.fate && s.dataset.fate === F.fate) || (s.dataset.band && s.dataset.band === F.band && s.dataset.outcome === F.outcome)));
+  const q = F.q.trim().toLowerCase();
+  let rows = CASES.filter(r => (!q || (r.id + ' ' + r.formula + ' ' + r.name).toLowerCase().includes(q))
+    && (!F.outcome || r.outcome === F.outcome) && (!F.fate || FATE_OF[r.fate].key === F.fate) && (!F.band || bandOf(r.heavy) === F.band)
+    && (!F.np || String(+r.np_like) === F.np) && (!F.coconut || String(+r.coconut) === F.coconut) && (!F.blind || r.blind === F.blind) && (!F.near || (F.near === 'note' ? r.note : r.near)));
+  const num = id => +id.slice(4);
+  rows.sort(F.sort === 'size' ? (a, b) => a.heavy - b.heavy || num(a.id) - num(b.id) : F.sort === 'runtime' ? (a, b) => (b.runtime_min || 0) - (a.runtime_min || 0) : (a, b) => num(a.id) - num(b.id));
+  LIST = rows.map(r => r.id);
+  document.getElementById('count').textContent = `${rows.length} of ${CASES.length} datasets`;
+  const g = document.getElementById('grid');
+  g.innerHTML = rows.length ? rows.map(card).join('') : '<p class="empty">No dataset matches these filters. Reset them to see all 256.</p>';
+  if (scroll) document.getElementById('filters').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function card(r) {
+  const o = OUT[r.outcome];
+  const inner = `<div class="mol">${r.svg}</div>
+    <div class="row"><span class="id">${r.id}</span><span class="mono">${fmla(r.formula)}</span></div>
+    <div class="row"><span class="pill ${o.cls}">${r.rank && r.rank > 1 ? 'Rank ' + r.rank : o.label}</span><span class="muted">${r.heavy} heavy atoms</span></div>
+    ${r.near || r.note ? `<div class="row" style="justify-content:flex-start;gap:6px">${r.near ? `<span class="flag near" title="${r.same_skeleton ? 'A candidate has the same skeleton as the correct structure' : 'A candidate has a Tanimoto similarity of ' + r.best_sim + ' to the correct structure'}">near miss</span>` : ''}${r.note ? '<span class="flag note">editorial note</span>' : ''}</div>` : ''}`;
+  return `<a class="card" href="#${r.id}" aria-label="${r.id}, ${o.label}, open the details">${inner}</a>`;
+}
+
+/* ------------------------------------------------------------------ detail sheet */
+function showCase(r) {
+  window.scrollTo(0, 0);
+  app.innerHTML = `<div class="sheet">${navLinks(r.id)}<p class="empty">Loading ${r.id} …</p></div>`;
+  fetch(`data/case/${r.id}.json`).then(x => x.json()).then(d => renderCase(r, d))
+    .catch(() => { app.querySelector('.empty').textContent = `The details of ${r.id} could not be loaded. Go back and open it again.` });
+}
+function renderCase(r, d) {
+  const o = OUT[r.outcome];
+  const chips = [
+    r.np_like ? 'Natural-product-like' : 'Not natural-product-like', r.coconut ? 'In COCONUT' : 'Not in COCONUT',
+    r.blind === 'blind' ? 'Blind' : null, r.arm === 're-run' ? 'Re-run' : 'Main campaign'].filter(Boolean);
+  const blindChip = r.blind !== 'blind' ? `<span class="chip warn" title="The dataset carried ${r.blind === 'weak hint' ? 'a weak hint' : 'a hint'} at the answer; the run logs were checked, see the paper">${r.blind === 'weak hint' ? 'Weak hint in the data' : 'Not blind'}</span>` : '';
+  const frag = d.graded_fragments && d.graded_fragments.length
+    ? `<p class="muted">The report also names ${d.graded_fragments.length === 1 ? 'one structure' : d.graded_fragments.length + ' structures'} with a different formula before the correct one (for example the free cation of a salt, or an alternative scaffold). They are left out of the candidates below; the grading counted them, which gives rank ${r.rank}.</p>` : '';
+  const nRuns = d.runs.length, last = d.runs[d.runs.length - 1];
+  app.innerHTML = `<div class="sheet">
+    ${navLinks(r.id)}
+    <div class="head">
+      <div class="title"><h2>${r.id}</h2><span class="mono">${fmla(r.formula)}</span>${r.name ? `<span class="muted" title="Sample label of the depositors">${esc(r.name)}</span>` : ''}</div>
+      <div class="chips"><span class="pill ${o.cls}">${r.rank && r.rank > 1 ? 'Rank ' + r.rank : o.label}</span>${chips.map(c => `<span class="chip">${c}</span>`).join('')}${blindChip}
+        ${r.nmrxiv_study ? `<a class="chip" href="https://nmrxiv.org/${esc(r.nmrxiv_study)}" target="_blank" rel="noopener">Spectra on nmrXiv (${esc(r.nmrxiv_study)}) ↗</a>` : ''}</div>
+    </div>
+    <div class="fate ${o.cls}"><p><b>${esc(d.fate_text)}</b></p>${frag}</div>
+    ${d.note ? `<div class="editor"><span class="label" style="color:var(--o3)">Editorial note</span><p>${esc(d.note)}</p></div>` : ''}
+    <div class="facts">
+      <div><span class="label">Heavy atoms</span><b>${r.heavy}</b></div>
+      <div><span class="label">sp3 carbons</span><b>${r.sp3 == null ? '–' : Math.round(100 * r.sp3) + '%'}</b></div>
+      <div><span class="label">Stereocentres</span><b>${r.stereo}</b></div>
+      <div><span class="label">Aromatic rings</span><b>${r.aromatic_rings}</b></div>
+      <div><span class="label">Run time</span><b>${d.span ? Math.round(d.span) + ' min' : '–'}</b></div>
+      <div><span class="label">Solver runs</span><b>${nRuns}</b></div>
+      <div><span class="label">Solutions, last run</span><b>${last && last.solutions != null ? last.solutions.toLocaleString('en') : '–'}</b></div>
+    </div>
+    ${candSection(r, d)}
+    ${mapSection(r, d)}
+    ${runSection(r, d)}
+    ${docSection(d)}
+  </div>`;
+  wireMap(); wireRuns(d);
+}
+
+function navLinks(id) {
+  const ids = LIST.length ? LIST : CASES.map(r => r.id), i = ids.indexOf(id);
+  const prev = i > 0 ? ids[i - 1] : null, next = i >= 0 && i < ids.length - 1 ? ids[i + 1] : null;
+  return `<nav class="nav"><a href="#">← All datasets</a><span>${prev ? `<a href="#${prev}">‹ ${prev}</a>` : ''}${next ? `<a href="#${next}">${next} ›</a>` : ''}${i >= 0 ? `<span class="muted">${i + 1} of ${ids.length}${ids.length < CASES.length ? ' in the current selection' : ''}</span>` : ''}</span></nav>`;
+}
+
+function candSection(r, d) {
+  const t = d.truth;
+  const truth = `<div class="cand truth"><div class="hd"><b>Correct structure</b><span class="label">answer key</span></div><div class="mol">${t.svg}</div>
+    <dl>${t.lsd ? `<dt>Generated by LSD</dt><dd>${esc(t.run)}, solution ${t.solution}</dd><dt>Atom-by-atom MAE</dt><dd>${fix(t.mae, 2)} ppm</dd>`
+      : `<dt>Generated by LSD</dt><dd>no</dd>`}</dl></div>`;
+  const cards = d.candidates.map(c => `<div class="cand${c.correct ? ' correct' : ''}">
+    <div class="hd"><b>Candidate ${c.rank}</b>${c.correct ? '<span class="tag">correct</span>' : c.same_skeleton ? '<span class="tag skel" title="Same heavy-atom skeleton as the correct structure; differs only in where hydrogens and double bonds sit">same skeleton</span>' : ''}</div><div class="mol">${c.svg}</div>
+    <dl>${!c.correct && c.sim != null ? `<dt>Tanimoto to correct</dt><dd>${fix(c.sim, 2)}</dd>` : ''}${c.run ? `<dt>Atom-by-atom MAE</dt><dd>${fix(c.mae, 2)} ppm</dd>
+      <dt>Within 3 ppm</dt><dd>${c.within ?? '–'} of ${c.compared ?? '–'} carbons</dd>
+      <dt>Largest error</dt><dd>${fix(c.worst)} ppm</dd>
+      <dt>Beyond nominal</dt><dd>${c.long} of ${c.n_corr} correlations</dd>
+      <dt>Solver run</dt><dd>${esc(c.run)}, solution ${c.solution}</dd>`
+      : `<dt>Source</dt><dd>named in the report, not generated by LSD</dd>`}</dl></div>`).join('');
+  const from = d.candidates_from === 'report' ? "Ailsa's candidates in the order of its final report"
+    : d.candidates_from === 'none' ? 'No final report, and no solver run left a candidate set small enough to rank: the last runs found no solution or many thousands'
+    : `No final report: the best candidates of the ${esc(d.candidates_from)}, ranked by predicted shifts`;
+  return `<section class="part"><h2>Correct structure and Ailsa's candidates</h2>
+    <p>${from}. Numbers at the atoms are the LSD atom numbers of the solver input, so every carbon is tied to an observed signal. A coloured disc marks a carbon whose predicted 13C shift misses the observed one; violet marks the part of a wrong candidate that differs from the correct structure (on the correct structure: the part the top candidate got wrong).</p>
+    <p>For each wrong candidate the card gives its Tanimoto similarity to the correct structure (ECFP4) and marks a candidate with the same skeleton, which differs only in where hydrogens and double bonds sit; Tanimoto similarity rates such candidates low because the aromaticity of a ring changes.</p>
+    <div class="keys"><span><i style="background:var(--e1)"></i>3 to 6 ppm</span><span><i style="background:var(--e2)"></i>6 to 10 ppm</span><span><i style="background:var(--e3)"></i>10 ppm or more</span><span><i style="background:var(--diff)"></i>differs from the correct structure</span></div>
+    <div class="cands">${truth}${cards}</div></section>`;
+}
+
+function mapSection(r, d) {
+  const m = d.corr;
+  if (!m) return `<section class="part"><h2>Correlation map</h2><p>No map for this dataset: neither the correct structure nor Ailsa's top candidate was found in the solution files kept from the run. The structure may come from a solver run whose solution file was not kept or was too large to search, it may have been drawn by hand in the report, or it contains a charged atom that the solution files do not encode.</p></section>`;
+  const nLong = m.rows.filter(x => !x.nominal).length;
+  const rows = m.rows.map(x => {
+    const from = x.kind === 'HMBC' ? `H on ${x.src}${x.hs ? ` <span class="muted">(${fix(x.hs, 2)})</span>` : ''}` : `H on ${x.src}${x.hs ? ` <span class="muted">(${fix(x.hs, 2)})</span>` : ''}`;
+    const to = x.kind === 'HMBC' ? `C${x.dst}${x.cs ? ` <span class="muted">(${fix(x.cs, 1)})</span>` : ''}` : `H on ${x.dst}${x.hs2 ? ` <span class="muted">(${fix(x.hs2, 2)})</span>` : ''}`;
+    return `<tr data-k="${x.k}" data-kind="${x.kind}" data-long="${x.nominal ? 0 : 1}" class="${x.nominal ? '' : 'long'}"><td>${x.kind}</td><td>${from}</td><td>${to}</td><td>${jtxt(x.j)}</td><td>${x.nominal ? 'nominal' : 'beyond nominal'}</td></tr>`;
+  }).join('');
+  return `<section class="part"><h2>Correlation map</h2>
+    <p>Every HMBC and COSY correlation of the solver input, drawn on the ${m.of === 'correct structure' ? 'correct structure as LSD generated it' : "top candidate (LSD did not generate the correct structure)"} (${esc(m.run)}, solution ${m.solution}). HMBC arrows point from the proton-bearing atom to the correlated carbon; COSY correlations are drawn as bands. A correlation is beyond nominal when it needs more bonds than LSD allows by default (two or three bonds for HMBC, a three-bond H–H coupling for COSY); the agents let LSD set such correlations aside with ELIM. ${nLong ? `Here ${nLong} of ${m.rows.length} correlations are beyond nominal.` : `Here all ${m.rows.length} correlations fit the nominal range.`} Point at a row or an arrow to pick it out.</p>
+    <div class="seg-btns" role="group" aria-label="Show correlations">
+      <button aria-pressed="true" data-f="">All</button><button aria-pressed="false" data-f="hmbc">HMBC</button><button aria-pressed="false" data-f="cosy">COSY</button><button aria-pressed="false" data-f="long">Beyond nominal (${nLong})</button></div>
+    <div class="mapwrap"><div class="map" id="map">${m.svg}</div>
+      <div class="tbl"><table class="corr-tbl"><thead><tr><th>Type</th><th>From (δH)</th><th>To (δ)</th><th>J</th><th>Range</th></tr></thead><tbody>${rows}</tbody></table></div></div></section>`;
+}
+function wireMap() {
+  const map = document.getElementById('map'); if (!map) return;
+  const tb = app.querySelector('.corr-tbl tbody');
+  const on = k => { map.classList.add('focus'); map.querySelectorAll(`path[data-k="${k}"]`).forEach(p => p.classList.add('hl')); tb.querySelector(`tr[data-k="${k}"]`)?.classList.add('hl') };
+  const off = () => { map.classList.remove('focus'); map.querySelectorAll('.hl').forEach(p => p.classList.remove('hl')); tb.querySelectorAll('.hl').forEach(p => p.classList.remove('hl')) };
+  tb.querySelectorAll('tr').forEach(tr => { tr.onmouseenter = () => on(tr.dataset.k); tr.onmouseleave = off; tr.onclick = () => { off(); on(tr.dataset.k) } });
+  map.querySelectorAll('path[data-k]').forEach(p => { p.onmouseenter = () => { on(p.dataset.k); tb.querySelector(`tr[data-k="${p.dataset.k}"]`)?.scrollIntoView({ block: 'nearest' }) }; p.onmouseleave = off; p.style.pointerEvents = 'stroke' });
+  app.querySelectorAll('.seg-btns button').forEach(b => b.onclick = () => {
+    app.querySelectorAll('.seg-btns button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    map.classList.remove('f-hmbc', 'f-cosy', 'f-long'); if (b.dataset.f) map.classList.add('f-' + b.dataset.f);
+    tb.querySelectorAll('tr').forEach(tr => tr.hidden = (b.dataset.f === 'hmbc' && tr.dataset.kind !== 'HMBC') || (b.dataset.f === 'cosy' && tr.dataset.kind !== 'COSY') || (b.dataset.f === 'long' && tr.dataset.long !== '1'));
+  });
+}
+
+function runSection(r, d) {
+  if (!d.runs.length && !d.phases.length) return '';
+  return `<section class="part"><h2>How the run went</h2>
+    <p>Top: what each agent worked on over the run. Bottom: every LSD run, its number of solutions on a log scale, filled when the set held the correct structure, hollow when it did not, dashed when that is unknown (sets too large to rank); an orange ring marks a set that was cut off.</p>
+    <div class="tl">${timeline(d)}</div>
+    <div class="tbl" style="max-height:none"><table><thead><tr><th>Solver run</th><th class="num">Minute</th><th class="num">HMBC</th><th class="num">COSY</th><th>ELIM</th><th class="num">Solutions</th><th>Set</th><th>Correct structure</th><th></th></tr></thead>
+    <tbody>${d.runs.map((x, i) => `<tr><td class="mono">${esc(x.id)}</td><td class="num">${x.minute ?? '–'}</td><td class="num">${x.hmbc}</td><td class="num">${x.cosy}</td>
+      <td class="mono">${x.elim ? x.elim.join(' ') : '–'}</td><td class="num">${x.solutions == null ? '–' : x.solutions.toLocaleString('en')}</td>
+      <td>${x.capped ? 'cut off at limit' : x.complete === false ? 'stopped from outside' : x.complete ? 'complete' : '–'}</td>
+      <td>${x.has_truth === true ? '<b>in the set</b>' : x.has_truth === false ? 'not in the set' : 'unknown'}</td>
+      <td><button class="more" data-lsd="${i}" aria-expanded="false">Input file</button></td></tr>
+      <tr hidden data-lsdrow="${i}"><td colspan="9"><pre class="lsd"></pre></td></tr>`).join('')}</tbody></table></div></section>`;
+}
+function wireRuns(d) {
+  app.querySelectorAll('[data-lsd]').forEach(b => b.onclick = () => {
+    const i = b.dataset.lsd, row = app.querySelector(`[data-lsdrow="${i}"]`), pre = row.querySelector('pre');
+    if (!pre.textContent) pre.textContent = d.runs[i].lsd;
+    row.hidden = !row.hidden; b.setAttribute('aria-expanded', !row.hidden); b.textContent = row.hidden ? 'Input file' : 'Hide';
+  });
+}
+function timeline(d) {
+  const W = 820, L = 118, R = 16, agents = [...new Set(d.phases.map(p => p.agent))];
+  const laneH = 16, top = 8, lanesH = agents.length * (laneH + 4);
+  const T = Math.max(d.span || 0, ...d.runs.map(x => x.minute || 0), 10);
+  const x = m => L + (W - L - R) * m / T;
+  const y0 = top + lanesH + 22, H1 = 150, ymax = Math.max(1, ...d.runs.map(r => r.solutions || 0));
+  const dec = Math.max(1, Math.ceil(Math.log10(ymax + 1)));
+  const y = n => y0 + H1 - (n ? H1 * Math.log10(n + 1) / dec : 0);
+  const H = y0 + H1 + 30;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Timeline of the run"><g class="grid">`;
+  const step = T > 240 ? 60 : T > 90 ? 30 : 10;
+  for (let m = 0; m <= T; m += step) s += `<line x1="${x(m)}" x2="${x(m)}" y1="${top}" y2="${y0 + H1}"/><text x="${x(m)}" y="${H - 8}" text-anchor="middle">${m}</text>`;
+  s += `<text x="${W - R}" y="${H - 8}" text-anchor="end">minutes</text>`;
+  for (let k = 0; k <= dec; k++) { const n = 10 ** k - 1, yy = y(n); s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text x="${L - 8}" y="${yy + 4}" text-anchor="end">${k === 0 ? '0' : (10 ** k).toLocaleString('en')}</text>` }
+  s += `<text x="8" y="${y0 + H1 / 2}">solutions</text></g>`;
+  agents.forEach((a, i) => { const yy = top + i * (laneH + 4);
+    s += `<text x="8" y="${yy + 12}">${esc(a)}</text><g class="lane">` + d.phases.filter(p => p.agent === a).map(p => `<rect x="${x(p.start)}" y="${yy}" width="${Math.max(2, x(p.end) - x(p.start))}" height="${laneH}" class="${['nmr-chemist', 'lsd-engineer', 'solution-analyst', 'devils-advocate', 'diagnostic'].includes(a) ? 'ag-' + a : 'ag-other'}"><title>${esc(p.phase)}: minute ${p.start} to ${p.end}</title></rect>`).join('') + '</g>' });
+  const pts = d.runs.filter(r => r.minute != null);
+  if (pts.length > 1) s += `<path class="link" d="${pts.map((r, i) => `${i ? 'L' : 'M'} ${x(r.minute).toFixed(1)} ${y(r.solutions || 0).toFixed(1)}`).join(' ')}"/>`;
+  pts.forEach(r => { const cls = r.has_truth === true ? 'yes' : r.has_truth === false ? 'no' : 'unk';
+    s += `<circle class="pt ${cls}${r.capped || r.complete === false ? ' cut' : ''}" cx="${x(r.minute).toFixed(1)}" cy="${y(r.solutions || 0).toFixed(1)}" r="5.5"><title>${esc(r.id)}: ${r.solutions == null ? 'unknown number of' : r.solutions.toLocaleString('en')} solutions at minute ${r.minute}${r.elim ? ', ELIM ' + r.elim.join(' ') : ''}</title></circle>` });
+  return s + '</svg>';
+}
+
+function docSection(d) {
+  const md = t => (window.marked && window.DOMPurify) ? `<div class="md">${DOMPurify.sanitize(marked.parse(t))}</div>` : `<pre class="lsd">${esc(t)}</pre>`;
+  return `<section class="part"><h2>What the agents wrote</h2>
+    ${d.report ? `<details class="doc"><summary>Final report of the run</summary>${md(d.report)}</details>` : '<p>This run wrote no final report.</p>'}
+    ${d.progress ? `<details class="doc"><summary>Progress log</summary>${md(d.progress)}</details>` : ''}</section>`;
+}
+})();
+</script>
+</body>
+</html>
