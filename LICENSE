@@ -1,0 +1,12 @@
+Ailsa benchmark explorer
+Copyright (c) 2026 Christoph Steinbeck and contributors
+
+The contents of this repository (the explorer and its data: run reports, solver inputs and
+outputs, rankings and analyses) are licensed under the Creative Commons Attribution 4.0
+International License (CC BY 4.0).
+
+To view a copy of this licence, visit https://creativecommons.org/licenses/by/4.0/
+Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+The NMR spectra and the deposited structures are not part of this repository's licence; they
+belong to the nmrXiv records linked from each dataset and carry the licences given there.
